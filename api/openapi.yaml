@@ -1,0 +1,2636 @@
+openapi: 3.0.3
+info:
+  title: API de Gestión de Tickets - Sistema Completo
+  description: "Sistema completo para la gestión de tickets de soporte técnico con\
+    \ autenticación, \nautorización por roles, notificaciones y auditoría completa.\n\
+    \n## Características principales\n- Autenticación JWT\n- Control de acceso basado\
+    \ en roles (RBAC)\n- Gestión completa de tickets con historial\n- Sistema de comentarios\
+    \ públicos e internos\n- Adjuntos de archivos\n- Notificaciones por email\n- Reportes\
+    \ y estadísticas\n"
+  contact:
+    name: Soporte Técnico
+    email: soporte@ejemplo.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  version: 1.0.0
+servers:
+- url: https://api.ejemplo.com/v1
+  description: Servidor de Producción
+- url: https://staging-api.ejemplo.com/v1
+  description: Servidor de Staging
+- url: http://localhost:3000/v1
+  description: Servidor de Desarrollo
+security:
+- bearerAuth: []
+tags:
+- name: Autenticación
+  description: Endpoints de autenticación y gestión de sesiones
+- name: Tickets
+  description: Operaciones CRUD de tickets
+- name: Comentarios
+  description: Gestión de comentarios en tickets
+- name: Usuarios
+  description: Gestión de usuarios del sistema
+- name: Categorías
+  description: Gestión de categorías de tickets
+- name: Archivos
+  description: Gestión de archivos adjuntos
+- name: Notificaciones
+  description: Sistema de notificaciones
+- name: Reportes
+  description: Reportes y estadísticas del sistema
+- name: Historial
+  description: Auditoría y seguimiento de cambios
+paths:
+  /auth/login:
+    post:
+      tags:
+      - Autenticación
+      summary: Iniciar sesión
+      description: Autentica un usuario y devuelve un token JWT
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/auth_login_body"
+        required: true
+      responses:
+        "200":
+          description: Login exitoso
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200"
+        "400":
+          description: Petición inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: VALIDATION_ERROR
+                mensaje: Los datos enviados no son válidos
+                detalles:
+                - El campo 'titulo' es requerido
+                - "El campo 'prioridad' debe ser uno de: baja, media, alta, urgente"
+                timestamp: 2025-10-24T10:30:00Z
+                path: /v1/tickets
+        "401":
+          description: No autenticado - Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: UNAUTHORIZED
+                mensaje: Token de autenticación inválido o expirado
+                timestamp: 2025-10-24T10:30:00Z
+      security: []
+      x-swagger-router-controller: Autenticacin
+  /auth/refresh:
+    post:
+      tags:
+      - Autenticación
+      summary: Renovar token
+      description: Renueva un token JWT usando el refresh token
+      operationId: refreshToken
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/auth_refresh_body"
+        required: true
+      responses:
+        "200":
+          description: Token renovado exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_1"
+        "401":
+          description: No autenticado - Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: UNAUTHORIZED
+                mensaje: Token de autenticación inválido o expirado
+                timestamp: 2025-10-24T10:30:00Z
+      security: []
+      x-swagger-router-controller: Autenticacin
+  /auth/logout:
+    post:
+      tags:
+      - Autenticación
+      summary: Cerrar sesión
+      description: Invalida el token actual del usuario
+      operationId: logout
+      responses:
+        "204":
+          description: Sesión cerrada exitosamente
+        "401":
+          description: No autenticado - Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: UNAUTHORIZED
+                mensaje: Token de autenticación inválido o expirado
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Autenticacin
+  /auth/cambiar-password:
+    post:
+      tags:
+      - Autenticación
+      summary: Cambiar contraseña
+      description: Permite a un usuario cambiar su contraseña
+      operationId: changePassword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/auth_cambiarpassword_body"
+        required: true
+      responses:
+        "200":
+          description: Contraseña actualizada exitosamente
+        "400":
+          description: Petición inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: VALIDATION_ERROR
+                mensaje: Los datos enviados no son válidos
+                detalles:
+                - El campo 'titulo' es requerido
+                - "El campo 'prioridad' debe ser uno de: baja, media, alta, urgente"
+                timestamp: 2025-10-24T10:30:00Z
+                path: /v1/tickets
+        "401":
+          description: No autenticado - Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: UNAUTHORIZED
+                mensaje: Token de autenticación inválido o expirado
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Autenticacin
+  /tickets:
+    get:
+      tags:
+      - Tickets
+      summary: Listar tickets
+      description: Obtiene una lista paginada de tickets con filtros avanzados
+      operationId: getTickets
+      parameters:
+      - name: estado
+        in: query
+        description: Filtrar por estado
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          enum:
+          - abierto
+          - en_progreso
+          - resuelto
+          - cerrado
+      - name: prioridad
+        in: query
+        description: Filtrar por prioridad
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          enum:
+          - baja
+          - media
+          - alta
+          - urgente
+      - name: categoriaId
+        in: query
+        description: Filtrar por categoría
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+      - name: solicitanteId
+        in: query
+        description: Filtrar por solicitante
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+      - name: asignadoA
+        in: query
+        description: Filtrar por agente asignado
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+      - name: sinAsignar
+        in: query
+        description: Mostrar solo tickets sin asignar
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: boolean
+      - name: fechaDesde
+        in: query
+        description: Filtrar desde fecha (ISO 8601)
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          format: date-time
+      - name: fechaHasta
+        in: query
+        description: Filtrar hasta fecha (ISO 8601)
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          format: date-time
+      - name: busqueda
+        in: query
+        description: Búsqueda por título o descripción
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+      - name: pagina
+        in: query
+        description: Número de página
+        required: false
+        style: form
+        explode: true
+        schema:
+          minimum: 1
+          type: integer
+          default: 1
+      - name: limite
+        in: query
+        description: Resultados por página
+        required: false
+        style: form
+        explode: true
+        schema:
+          maximum: 100
+          minimum: 1
+          type: integer
+          default: 20
+      - name: ordenarPor
+        in: query
+        description: Campo para ordenar
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          default: fecha_creacion
+          enum:
+          - fecha_creacion
+          - fecha_actualizacion
+          - prioridad
+          - estado
+          - titulo
+      - name: direccion
+        in: query
+        description: Dirección del ordenamiento
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          default: desc
+          enum:
+          - asc
+          - desc
+      responses:
+        "200":
+          description: Lista de tickets obtenida exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_2"
+        "400":
+          description: Petición inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: VALIDATION_ERROR
+                mensaje: Los datos enviados no son válidos
+                detalles:
+                - El campo 'titulo' es requerido
+                - "El campo 'prioridad' debe ser uno de: baja, media, alta, urgente"
+                timestamp: 2025-10-24T10:30:00Z
+                path: /v1/tickets
+        "401":
+          description: No autenticado - Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: UNAUTHORIZED
+                mensaje: Token de autenticación inválido o expirado
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Tickets
+    post:
+      tags:
+      - Tickets
+      summary: Crear ticket
+      description: Crea un nuevo ticket de soporte
+      operationId: createTicket
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrearTicket"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/tickets_body"
+        required: true
+      responses:
+        "201":
+          description: Ticket creado exitosamente
+          headers:
+            Location:
+              description: URL del ticket creado
+              style: simple
+              explode: false
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketCompleto"
+        "400":
+          description: Petición inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: VALIDATION_ERROR
+                mensaje: Los datos enviados no son válidos
+                detalles:
+                - El campo 'titulo' es requerido
+                - "El campo 'prioridad' debe ser uno de: baja, media, alta, urgente"
+                timestamp: 2025-10-24T10:30:00Z
+                path: /v1/tickets
+        "401":
+          description: No autenticado - Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: UNAUTHORIZED
+                mensaje: Token de autenticación inválido o expirado
+                timestamp: 2025-10-24T10:30:00Z
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Tickets
+  /tickets/{ticketId}:
+    get:
+      tags:
+      - Tickets
+      summary: Obtener ticket
+      description: Obtiene los detalles completos de un ticket específico
+      operationId: getTicket
+      parameters:
+      - name: ticketId
+        in: path
+        description: ID único del ticket
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+        example: TKT-001234
+      responses:
+        "200":
+          description: Ticket encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketCompleto"
+        "401":
+          description: No autenticado - Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: UNAUTHORIZED
+                mensaje: Token de autenticación inválido o expirado
+                timestamp: 2025-10-24T10:30:00Z
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+        "404":
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: NOT_FOUND
+                mensaje: El recurso solicitado no existe
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Tickets
+    put:
+      tags:
+      - Tickets
+      summary: Actualizar ticket
+      description: Actualiza un ticket existente. Los cambios se registran en el historial.
+      operationId: updateTicket
+      parameters:
+      - name: ticketId
+        in: path
+        description: ID único del ticket
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+        example: TKT-001234
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActualizarTicket"
+        required: true
+      responses:
+        "200":
+          description: Ticket actualizado exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketCompleto"
+        "400":
+          description: Petición inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: VALIDATION_ERROR
+                mensaje: Los datos enviados no son válidos
+                detalles:
+                - El campo 'titulo' es requerido
+                - "El campo 'prioridad' debe ser uno de: baja, media, alta, urgente"
+                timestamp: 2025-10-24T10:30:00Z
+                path: /v1/tickets
+        "401":
+          description: No autenticado - Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: UNAUTHORIZED
+                mensaje: Token de autenticación inválido o expirado
+                timestamp: 2025-10-24T10:30:00Z
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+        "404":
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: NOT_FOUND
+                mensaje: El recurso solicitado no existe
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Tickets
+    delete:
+      tags:
+      - Tickets
+      summary: Eliminar ticket
+      description: Elimina un ticket (solo administradores)
+      operationId: deleteTicket
+      parameters:
+      - name: ticketId
+        in: path
+        description: ID único del ticket
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+        example: TKT-001234
+      responses:
+        "204":
+          description: Ticket eliminado exitosamente
+        "401":
+          description: No autenticado - Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: UNAUTHORIZED
+                mensaje: Token de autenticación inválido o expirado
+                timestamp: 2025-10-24T10:30:00Z
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+        "404":
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: NOT_FOUND
+                mensaje: El recurso solicitado no existe
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Tickets
+  /tickets/{ticketId}/asignar:
+    post:
+      tags:
+      - Tickets
+      summary: Asignar ticket
+      description: Asigna un ticket a un agente (usa procedimiento almacenado)
+      operationId: assignTicket
+      parameters:
+      - name: ticketId
+        in: path
+        description: ID único del ticket
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+        example: TKT-001234
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ticketId_asignar_body"
+        required: true
+      responses:
+        "200":
+          description: Ticket asignado exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketCompleto"
+        "400":
+          description: Petición inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: VALIDATION_ERROR
+                mensaje: Los datos enviados no son válidos
+                detalles:
+                - El campo 'titulo' es requerido
+                - "El campo 'prioridad' debe ser uno de: baja, media, alta, urgente"
+                timestamp: 2025-10-24T10:30:00Z
+                path: /v1/tickets
+        "401":
+          description: No autenticado - Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: UNAUTHORIZED
+                mensaje: Token de autenticación inválido o expirado
+                timestamp: 2025-10-24T10:30:00Z
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+        "404":
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: NOT_FOUND
+                mensaje: El recurso solicitado no existe
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Tickets
+  /tickets/{ticketId}/cerrar:
+    post:
+      tags:
+      - Tickets
+      summary: Cerrar ticket
+      description: Cierra un ticket (usa procedimiento almacenado)
+      operationId: closeTicket
+      parameters:
+      - name: ticketId
+        in: path
+        description: ID único del ticket
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+        example: TKT-001234
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ticketId_cerrar_body"
+      responses:
+        "200":
+          description: Ticket cerrado exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketCompleto"
+        "400":
+          description: Petición inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: VALIDATION_ERROR
+                mensaje: Los datos enviados no son válidos
+                detalles:
+                - El campo 'titulo' es requerido
+                - "El campo 'prioridad' debe ser uno de: baja, media, alta, urgente"
+                timestamp: 2025-10-24T10:30:00Z
+                path: /v1/tickets
+        "401":
+          description: No autenticado - Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: UNAUTHORIZED
+                mensaje: Token de autenticación inválido o expirado
+                timestamp: 2025-10-24T10:30:00Z
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+        "404":
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: NOT_FOUND
+                mensaje: El recurso solicitado no existe
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Tickets
+  /tickets/{ticketId}/reabrir:
+    post:
+      tags:
+      - Tickets
+      summary: Reabrir ticket
+      description: Reabre un ticket cerrado o resuelto
+      operationId: reopenTicket
+      parameters:
+      - name: ticketId
+        in: path
+        description: ID único del ticket
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+        example: TKT-001234
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ticketId_reabrir_body"
+        required: true
+      responses:
+        "200":
+          description: Ticket reabierto exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketCompleto"
+        "400":
+          description: Petición inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: VALIDATION_ERROR
+                mensaje: Los datos enviados no son válidos
+                detalles:
+                - El campo 'titulo' es requerido
+                - "El campo 'prioridad' debe ser uno de: baja, media, alta, urgente"
+                timestamp: 2025-10-24T10:30:00Z
+                path: /v1/tickets
+        "404":
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: NOT_FOUND
+                mensaje: El recurso solicitado no existe
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Tickets
+  /tickets/{ticketId}/comentarios:
+    get:
+      tags:
+      - Comentarios
+      summary: Listar comentarios
+      description: Obtiene todos los comentarios de un ticket. Los clientes solo ven
+        comentarios públicos.
+      operationId: getComments
+      parameters:
+      - name: ticketId
+        in: path
+        description: ID único del ticket
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+        example: TKT-001234
+      - name: incluirInternos
+        in: query
+        description: Incluir comentarios internos (solo agentes/admins)
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: Lista de comentarios
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ComentarioCompleto"
+                x-content-type: application/json
+        "401":
+          description: No autenticado - Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: UNAUTHORIZED
+                mensaje: Token de autenticación inválido o expirado
+                timestamp: 2025-10-24T10:30:00Z
+        "404":
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: NOT_FOUND
+                mensaje: El recurso solicitado no existe
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Comentarios
+    post:
+      tags:
+      - Comentarios
+      summary: Agregar comentario
+      description: Agrega un comentario a un ticket
+      operationId: addComment
+      parameters:
+      - name: ticketId
+        in: path
+        description: ID único del ticket
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+        example: TKT-001234
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrearComentario"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/ticketId_comentarios_body"
+        required: true
+      responses:
+        "201":
+          description: Comentario agregado exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComentarioCompleto"
+        "400":
+          description: Petición inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: VALIDATION_ERROR
+                mensaje: Los datos enviados no son válidos
+                detalles:
+                - El campo 'titulo' es requerido
+                - "El campo 'prioridad' debe ser uno de: baja, media, alta, urgente"
+                timestamp: 2025-10-24T10:30:00Z
+                path: /v1/tickets
+        "404":
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: NOT_FOUND
+                mensaje: El recurso solicitado no existe
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Comentarios
+  /tickets/{ticketId}/comentarios/{comentarioId}:
+    put:
+      tags:
+      - Comentarios
+      summary: Editar comentario
+      description: Edita un comentario existente (solo el autor)
+      operationId: updateComment
+      parameters:
+      - name: ticketId
+        in: path
+        description: ID único del ticket
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+        example: TKT-001234
+      - name: comentarioId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/comentarios_comentarioId_body"
+        required: true
+      responses:
+        "200":
+          description: Comentario actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComentarioCompleto"
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Comentarios
+    delete:
+      tags:
+      - Comentarios
+      summary: Eliminar comentario
+      description: Elimina un comentario (solo el autor o administrador)
+      operationId: deleteComment
+      parameters:
+      - name: ticketId
+        in: path
+        description: ID único del ticket
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+        example: TKT-001234
+      - name: comentarioId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Comentario eliminado
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Comentarios
+  /tickets/{ticketId}/archivos:
+    get:
+      tags:
+      - Archivos
+      summary: Listar archivos adjuntos
+      description: Obtiene la lista de archivos adjuntos de un ticket
+      operationId: getAttachments
+      parameters:
+      - name: ticketId
+        in: path
+        description: ID único del ticket
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+        example: TKT-001234
+      responses:
+        "200":
+          description: Lista de archivos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Archivo"
+                x-content-type: application/json
+      x-swagger-router-controller: Archivos
+    post:
+      tags:
+      - Archivos
+      summary: Subir archivo
+      description: Sube uno o más archivos adjuntos al ticket
+      operationId: uploadAttachment
+      parameters:
+      - name: ticketId
+        in: path
+        description: ID único del ticket
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+        example: TKT-001234
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/ticketId_archivos_body"
+        required: true
+      responses:
+        "201":
+          description: Archivos subidos exitosamente
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Archivo"
+                x-content-type: application/json
+        "400":
+          description: Petición inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: VALIDATION_ERROR
+                mensaje: Los datos enviados no son válidos
+                detalles:
+                - El campo 'titulo' es requerido
+                - "El campo 'prioridad' debe ser uno de: baja, media, alta, urgente"
+                timestamp: 2025-10-24T10:30:00Z
+                path: /v1/tickets
+      x-swagger-router-controller: Archivos
+  /archivos/{archivoId}:
+    get:
+      tags:
+      - Archivos
+      summary: Descargar archivo
+      description: Descarga un archivo adjunto
+      operationId: downloadAttachment
+      parameters:
+      - name: archivoId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Archivo descargado
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+                x-content-type: application/octet-stream
+        "404":
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: NOT_FOUND
+                mensaje: El recurso solicitado no existe
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Archivos
+    delete:
+      tags:
+      - Archivos
+      summary: Eliminar archivo
+      description: Elimina un archivo adjunto
+      operationId: deleteAttachment
+      parameters:
+      - name: archivoId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Archivo eliminado
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+        "404":
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: NOT_FOUND
+                mensaje: El recurso solicitado no existe
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Archivos
+  /tickets/{ticketId}/notificar:
+    post:
+      tags:
+      - Notificaciones
+      summary: Enviar notificación
+      description: Envía una notificación por correo electrónico sobre el ticket
+      operationId: sendNotification
+      parameters:
+      - name: ticketId
+        in: path
+        description: ID único del ticket
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+        example: TKT-001234
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SolicitudNotificacion"
+        required: true
+      responses:
+        "202":
+          description: Notificación encolada para envío
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_202"
+        "400":
+          description: Petición inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: VALIDATION_ERROR
+                mensaje: Los datos enviados no son válidos
+                detalles:
+                - El campo 'titulo' es requerido
+                - "El campo 'prioridad' debe ser uno de: baja, media, alta, urgente"
+                timestamp: 2025-10-24T10:30:00Z
+                path: /v1/tickets
+        "404":
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: NOT_FOUND
+                mensaje: El recurso solicitado no existe
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Notificaciones
+  /usuarios:
+    get:
+      tags:
+      - Usuarios
+      summary: Listar usuarios
+      description: Obtiene la lista de usuarios (filtrable por rol)
+      operationId: getUsers
+      parameters:
+      - name: rol
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          enum:
+          - cliente
+          - agente
+          - administrador
+      - name: activo
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: boolean
+      - name: busqueda
+        in: query
+        description: Búsqueda por nombre o email
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+      - name: pagina
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: integer
+          default: 1
+      - name: limite
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: integer
+          default: 20
+      responses:
+        "200":
+          description: Lista de usuarios
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_3"
+        "401":
+          description: No autenticado - Token inválido o ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: UNAUTHORIZED
+                mensaje: Token de autenticación inválido o expirado
+                timestamp: 2025-10-24T10:30:00Z
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Usuarios
+    post:
+      tags:
+      - Usuarios
+      summary: Crear usuario
+      description: Crea un nuevo usuario (solo administradores)
+      operationId: createUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrearUsuario"
+        required: true
+      responses:
+        "201":
+          description: Usuario creado exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Usuario"
+        "400":
+          description: Petición inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: VALIDATION_ERROR
+                mensaje: Los datos enviados no son válidos
+                detalles:
+                - El campo 'titulo' es requerido
+                - "El campo 'prioridad' debe ser uno de: baja, media, alta, urgente"
+                timestamp: 2025-10-24T10:30:00Z
+                path: /v1/tickets
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Usuarios
+  /usuarios/{usuarioId}:
+    get:
+      tags:
+      - Usuarios
+      summary: Obtener usuario
+      description: Obtiene los detalles de un usuario
+      operationId: getUser
+      parameters:
+      - name: usuarioId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Usuario encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Usuario"
+        "404":
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: NOT_FOUND
+                mensaje: El recurso solicitado no existe
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Usuarios
+    put:
+      tags:
+      - Usuarios
+      summary: Actualizar usuario
+      description: Actualiza la información de un usuario
+      operationId: updateUser
+      parameters:
+      - name: usuarioId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActualizarUsuario"
+        required: true
+      responses:
+        "200":
+          description: Usuario actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Usuario"
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Usuarios
+    delete:
+      tags:
+      - Usuarios
+      summary: Eliminar usuario
+      description: Desactiva un usuario (soft delete)
+      operationId: deleteUser
+      parameters:
+      - name: usuarioId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Usuario desactivado
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Usuarios
+  /usuarios/me:
+    get:
+      tags:
+      - Usuarios
+      summary: Obtener perfil actual
+      description: Obtiene el perfil del usuario autenticado
+      operationId: getCurrentUser
+      responses:
+        "200":
+          description: Perfil del usuario
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Usuario"
+      x-swagger-router-controller: Usuarios
+  /categorias:
+    get:
+      tags:
+      - Categorías
+      summary: Listar categorías
+      description: Obtiene todas las categorías disponibles
+      operationId: getCategories
+      parameters:
+      - name: activa
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: boolean
+      responses:
+        "200":
+          description: Lista de categorías
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Categoria"
+                x-content-type: application/json
+      x-swagger-router-controller: Categoras
+    post:
+      tags:
+      - Categorías
+      summary: Crear categoría
+      description: Crea una nueva categoría (solo administradores)
+      operationId: createCategory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrearCategoria"
+        required: true
+      responses:
+        "201":
+          description: Categoría creada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Categoria"
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Categoras
+  /categorias/{categoriaId}:
+    get:
+      tags:
+      - Categorías
+      summary: Obtener categoría
+      operationId: getCategory
+      parameters:
+      - name: categoriaId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Categoría encontrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Categoria"
+        "404":
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: NOT_FOUND
+                mensaje: El recurso solicitado no existe
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Categoras
+    put:
+      tags:
+      - Categorías
+      summary: Actualizar categoría
+      operationId: updateCategory
+      parameters:
+      - name: categoriaId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActualizarCategoria"
+        required: true
+      responses:
+        "200":
+          description: Categoría actualizada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Categoria"
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Categoras
+    delete:
+      tags:
+      - Categorías
+      summary: Eliminar categoría
+      description: Desactiva una categoría
+      operationId: deleteCategory
+      parameters:
+      - name: categoriaId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Categoría desactivada
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Categoras
+  /tickets/{ticketId}/historial:
+    get:
+      tags:
+      - Historial
+      summary: Obtener historial
+      description: Obtiene el historial completo de cambios de un ticket
+      operationId: getTicketHistory
+      parameters:
+      - name: ticketId
+        in: path
+        description: ID único del ticket
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+        example: TKT-001234
+      responses:
+        "200":
+          description: Historial del ticket
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HistorialTicket"
+                x-content-type: application/json
+        "404":
+          description: Recurso no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: NOT_FOUND
+                mensaje: El recurso solicitado no existe
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Historial
+  /reportes/estadisticas:
+    get:
+      tags:
+      - Reportes
+      summary: Estadísticas generales
+      description: Obtiene estadísticas generales del sistema
+      operationId: getStatistics
+      parameters:
+      - name: fechaDesde
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          format: date-time
+      - name: fechaHasta
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          format: date-time
+      responses:
+        "200":
+          description: Estadísticas del sistema
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Estadisticas"
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Reportes
+  /reportes/agentes:
+    get:
+      tags:
+      - Reportes
+      summary: Reporte de agentes
+      description: Obtiene estadísticas de desempeño de agentes
+      operationId: getAgentReport
+      responses:
+        "200":
+          description: Estadísticas de agentes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EstadisticasAgente"
+                x-content-type: application/json
+        "403":
+          description: No autorizado - Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                codigo: FORBIDDEN
+                mensaje: No tienes permisos para realizar esta acción
+                timestamp: 2025-10-24T10:30:00Z
+      x-swagger-router-controller: Reportes
+  /reportes/categorias:
+    get:
+      tags:
+      - Reportes
+      summary: Reporte por categorías
+      description: Obtiene estadísticas agrupadas por categoría
+      operationId: getCategoryReport
+      responses:
+        "200":
+          description: Estadísticas por categoría
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/inline_response_200_4"
+                x-content-type: application/json
+      x-swagger-router-controller: Reportes
+components:
+  schemas:
+    Ticket:
+      type: object
+      properties:
+        id:
+          type: string
+          example: TKT-001234
+        titulo:
+          type: string
+          example: Error en la página de inicio
+        descripcion:
+          type: string
+          example: No puedo acceder a la página principal
+        estado:
+          type: string
+          example: abierto
+          enum:
+          - abierto
+          - en_progreso
+          - resuelto
+          - cerrado
+        prioridad:
+          type: string
+          example: alta
+          enum:
+          - baja
+          - media
+          - alta
+          - urgente
+        categoriaId:
+          type: string
+          example: CAT-001
+        solicitanteId:
+          type: string
+          example: USR-123
+        asignadoA:
+          type: string
+          nullable: true
+          example: USR-456
+        fechaCreacion:
+          type: string
+          format: date-time
+          example: 2025-10-21T10:30:00Z
+        fechaActualizacion:
+          type: string
+          format: date-time
+          example: 2025-10-21T15:45:00Z
+        fechaCierre:
+          type: string
+          format: date-time
+          nullable: true
+    TicketCompleto:
+      allOf:
+      - $ref: "#/components/schemas/Ticket"
+      - type: object
+        properties:
+          categoria:
+            $ref: "#/components/schemas/TicketCompleto_categoria"
+          solicitante:
+            $ref: "#/components/schemas/TicketCompleto_solicitante"
+          asignado:
+            $ref: "#/components/schemas/TicketCompleto_asignado"
+          totalComentarios:
+            type: integer
+            example: 5
+          archivosAdjuntos:
+            type: array
+            items:
+              $ref: "#/components/schemas/Archivo"
+    CrearTicket:
+      required:
+      - categoriaId
+      - descripcion
+      - prioridad
+      - titulo
+      type: object
+      properties:
+        titulo:
+          maxLength: 200
+          minLength: 5
+          type: string
+          example: Error en la página de inicio
+        descripcion:
+          maxLength: 5000
+          minLength: 10
+          type: string
+          example: Descripción detallada del problema
+        categoriaId:
+          type: string
+          example: CAT-001
+        prioridad:
+          type: string
+          example: alta
+          enum:
+          - baja
+          - media
+          - alta
+          - urgente
+    ActualizarTicket:
+      type: object
+      properties:
+        titulo:
+          maxLength: 200
+          minLength: 5
+          type: string
+        descripcion:
+          maxLength: 5000
+          minLength: 10
+          type: string
+        estado:
+          type: string
+          enum:
+          - abierto
+          - en_progreso
+          - resuelto
+          - cerrado
+        prioridad:
+          type: string
+          enum:
+          - baja
+          - media
+          - alta
+          - urgente
+        asignadoA:
+          type: string
+          nullable: true
+    Comentario:
+      type: object
+      properties:
+        id:
+          type: string
+          example: COM-001
+        ticketId:
+          type: string
+          example: TKT-001234
+        autorId:
+          type: string
+          example: USR-123
+        contenido:
+          type: string
+          example: Estoy revisando el problema
+        esInterno:
+          type: boolean
+          example: false
+        fechaCreacion:
+          type: string
+          format: date-time
+          example: 2025-10-21T11:00:00Z
+    ComentarioCompleto:
+      allOf:
+      - $ref: "#/components/schemas/Comentario"
+      - type: object
+        properties:
+          autor:
+            $ref: "#/components/schemas/ComentarioCompleto_autor"
+          archivos:
+            type: array
+            items:
+              $ref: "#/components/schemas/Archivo"
+    CrearComentario:
+      required:
+      - contenido
+      type: object
+      properties:
+        contenido:
+          maxLength: 5000
+          minLength: 1
+          type: string
+          example: Estoy revisando el problema
+        esInterno:
+          type: boolean
+          description: "Si es true, solo visible para agentes/admins"
+          default: false
+    Usuario:
+      type: object
+      properties:
+        id:
+          type: string
+          example: USR-123
+        nombre:
+          type: string
+          example: Juan Pérez
+        email:
+          type: string
+          format: email
+          example: juan.perez@ejemplo.com
+        rol:
+          type: string
+          example: agente
+          enum:
+          - cliente
+          - agente
+          - administrador
+        activo:
+          type: boolean
+          example: true
+        fechaCreacion:
+          type: string
+          format: date-time
+      example:
+        fechaCreacion: 2000-01-23T04:56:07.000+00:00
+        id: USR-123
+        nombre: Juan Pérez
+        email: juan.perez@ejemplo.com
+        rol: agente
+        activo: true
+    CrearUsuario:
+      required:
+      - email
+      - nombre
+      - password
+      - rol
+      type: object
+      properties:
+        nombre:
+          maxLength: 200
+          minLength: 3
+          type: string
+          example: Juan Pérez
+        email:
+          type: string
+          format: email
+          example: juan.perez@ejemplo.com
+        password:
+          minLength: 8
+          type: string
+          format: password
+          example: Password123!
+        rol:
+          type: string
+          example: agente
+          enum:
+          - cliente
+          - agente
+          - administrador
+    ActualizarUsuario:
+      type: object
+      properties:
+        nombre:
+          maxLength: 200
+          minLength: 3
+          type: string
+        email:
+          type: string
+          format: email
+        rol:
+          type: string
+          enum:
+          - cliente
+          - agente
+          - administrador
+        activo:
+          type: boolean
+    Categoria:
+      type: object
+      properties:
+        id:
+          type: string
+          example: CAT-001
+        nombre:
+          type: string
+          example: Soporte Técnico
+        descripcion:
+          type: string
+          example: Problemas técnicos y errores del sistema
+        color:
+          pattern: "^#[0-9A-Fa-f]{6}$"
+          type: string
+          example: "#FF5733"
+        activa:
+          type: boolean
+          example: true
+        fechaCreacion:
+          type: string
+          format: date-time
+      example:
+        descripcion: Problemas técnicos y errores del sistema
+        color: "#FF5733"
+        fechaCreacion: 2000-01-23T04:56:07.000+00:00
+        id: CAT-001
+        nombre: Soporte Técnico
+        activa: true
+    CrearCategoria:
+      required:
+      - nombre
+      type: object
+      properties:
+        nombre:
+          maxLength: 100
+          minLength: 3
+          type: string
+        descripcion:
+          maxLength: 500
+          type: string
+        color:
+          pattern: "^#[0-9A-Fa-f]{6}$"
+          type: string
+          default: "#666666"
+    ActualizarCategoria:
+      type: object
+      properties:
+        nombre:
+          maxLength: 100
+          minLength: 3
+          type: string
+        descripcion:
+          maxLength: 500
+          type: string
+        color:
+          pattern: "^#[0-9A-Fa-f]{6}$"
+          type: string
+        activa:
+          type: boolean
+    Archivo:
+      type: object
+      properties:
+        id:
+          type: string
+          example: FILE-001
+        ticketId:
+          type: string
+          nullable: true
+          example: TKT-001234
+        comentarioId:
+          type: string
+          nullable: true
+          example: COM-001
+        nombreArchivo:
+          type: string
+          example: captura-error.png
+        tipoMime:
+          type: string
+          example: image/png
+        tamanoBytes:
+          type: integer
+          example: 524288
+        urlAlmacenamiento:
+          type: string
+          format: uri
+          example: https://storage.ejemplo.com/archivos/abc123.png
+        fechaSubida:
+          type: string
+          format: date-time
+      example:
+        nombreArchivo: captura-error.png
+        fechaSubida: 2000-01-23T04:56:07.000+00:00
+        tamanoBytes: 524288
+        urlAlmacenamiento: https://storage.ejemplo.com/archivos/abc123.png
+        id: FILE-001
+        ticketId: TKT-001234
+        tipoMime: image/png
+        comentarioId: COM-001
+    SolicitudNotificacion:
+      required:
+      - destinatario
+      - mensaje
+      type: object
+      properties:
+        destinatario:
+          type: string
+          description: A quién enviar la notificación
+          example: solicitante
+          enum:
+          - solicitante
+          - asignado
+          - todos
+        asunto:
+          type: string
+          description: Asunto personalizado del correo
+          example: "Actualización en tu ticket #TKT-001234"
+        mensaje:
+          type: string
+          description: Mensaje adicional a incluir
+          example: El estado de tu ticket ha cambiado a 'en_progreso'
+        esUrgente:
+          type: boolean
+          description: Marcar como urgente
+          default: false
+        incluirHistorial:
+          type: boolean
+          description: Incluir historial de cambios en el correo
+          default: false
+    HistorialTicket:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        ticketId:
+          type: string
+          example: TKT-001234
+        usuarioId:
+          type: string
+          example: USR-002
+        usuario:
+          $ref: "#/components/schemas/HistorialTicket_usuario"
+        accion:
+          type: string
+          example: asignado
+        campoModificado:
+          type: string
+          nullable: true
+          example: asignado_a
+        valorAnterior:
+          type: string
+          nullable: true
+        valorNuevo:
+          type: string
+          nullable: true
+          example: USR-002
+        fechaCambio:
+          type: string
+          format: date-time
+          example: 2025-10-21T14:30:00Z
+      example:
+        accion: asignado
+        fechaCambio: 2025-10-21T14:30:00Z
+        valorNuevo: USR-002
+        usuario:
+          nombre: nombre
+          rol: rol
+        id: 1
+        campoModificado: asignado_a
+        usuarioId: USR-002
+        ticketId: TKT-001234
+        valorAnterior: valorAnterior
+    Estadisticas:
+      type: object
+      properties:
+        totalTickets:
+          type: integer
+          example: 1250
+        ticketsPorEstado:
+          $ref: "#/components/schemas/Estadisticas_ticketsPorEstado"
+        ticketsPorPrioridad:
+          $ref: "#/components/schemas/Estadisticas_ticketsPorPrioridad"
+        tiempoPromedioResolucion:
+          type: number
+          description: En horas
+          example: 24.5
+        tasaResolucionPrimerContacto:
+          type: number
+          description: Porcentaje
+          example: 67.8
+        satisfaccionCliente:
+          type: number
+          description: Promedio de 1 a 5
+          example: 4.2
+      example:
+        ticketsPorPrioridad:
+          alta: 1
+          baja: 0
+          urgente: 5
+          media: 6
+        totalTickets: 1250
+        ticketsPorEstado:
+          cerrado: 195
+          en_progreso: 120
+          abierto: 45
+          resuelto: 890
+        tiempoPromedioResolucion: 24.5
+        satisfaccionCliente: 4.2
+        tasaResolucionPrimerContacto: 67.8
+    EstadisticasAgente:
+      type: object
+      properties:
+        id:
+          type: string
+        nombre:
+          type: string
+        ticketsAbiertos:
+          type: integer
+        ticketsEnProgreso:
+          type: integer
+        ticketsResueltos:
+          type: integer
+        ticketsCerrados:
+          type: integer
+        totalTickets:
+          type: integer
+        tiempoPromedioResolucion:
+          type: number
+          description: En horas
+        tasaResolucion:
+          type: number
+          description: Porcentaje de tickets resueltos
+      example:
+        ticketsEnProgreso: 6
+        ticketsAbiertos: 0
+        ticketsResueltos: 1
+        totalTickets: 5
+        id: id
+        tiempoPromedioResolucion: 2.3021358869347654518833223846741020679473876953125
+        nombre: nombre
+        tasaResolucion: 7.061401241503109105224211816675961017608642578125
+        ticketsCerrados: 5
+    Paginacion:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: Total de registros
+          example: 150
+        pagina:
+          type: integer
+          description: Página actual
+          example: 1
+        limite:
+          type: integer
+          description: Registros por página
+          example: 20
+        totalPaginas:
+          type: integer
+          description: Total de páginas
+          example: 8
+      example:
+        pagina: 1
+        total: 150
+        totalPaginas: 8
+        limite: 20
+    Error:
+      type: object
+      properties:
+        codigo:
+          type: string
+          description: Código de error interno
+          example: TICKET_NOT_FOUND
+        mensaje:
+          type: string
+          description: Mensaje descriptivo del error
+          example: El ticket solicitado no existe
+        detalles:
+          type: array
+          description: Detalles adicionales del error
+          items:
+            type: string
+        timestamp:
+          type: string
+          format: date-time
+        path:
+          type: string
+          description: Ruta de la petición
+          example: /v1/tickets/TKT-999
+    auth_login_body:
+      required:
+      - email
+      - password
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: juan.perez@ejemplo.com
+        password:
+          type: string
+          format: password
+          example: password123
+    inline_response_200:
+      type: object
+      properties:
+        token:
+          type: string
+          description: Token JWT para autenticación
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        refreshToken:
+          type: string
+          description: Token para renovar el JWT
+        usuario:
+          $ref: "#/components/schemas/Usuario"
+        expiresIn:
+          type: integer
+          description: Tiempo de expiración en segundos
+          example: 3600
+      example:
+        expiresIn: 3600
+        usuario:
+          fechaCreacion: 2000-01-23T04:56:07.000+00:00
+          id: USR-123
+          nombre: Juan Pérez
+          email: juan.perez@ejemplo.com
+          rol: agente
+          activo: true
+        token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        refreshToken: refreshToken
+    auth_refresh_body:
+      required:
+      - refreshToken
+      type: object
+      properties:
+        refreshToken:
+          type: string
+    inline_response_200_1:
+      type: object
+      properties:
+        token:
+          type: string
+        expiresIn:
+          type: integer
+      example:
+        expiresIn: 0
+        token: token
+    auth_cambiarpassword_body:
+      required:
+      - passwordActual
+      - passwordNuevo
+      type: object
+      properties:
+        passwordActual:
+          type: string
+          format: password
+        passwordNuevo:
+          minLength: 8
+          type: string
+          format: password
+    inline_response_200_2:
+      type: object
+      properties:
+        tickets:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketCompleto"
+        paginacion:
+          $ref: "#/components/schemas/Paginacion"
+      example:
+        tickets:
+        - ""
+        - ""
+        paginacion:
+          pagina: 1
+          total: 150
+          totalPaginas: 8
+          limite: 20
+    tickets_body:
+      type: object
+      properties:
+        ticket:
+          $ref: "#/components/schemas/CrearTicket"
+        archivos:
+          type: array
+          description: "Archivos adjuntos (máximo 5 archivos, 10MB cada uno)"
+          items:
+            type: string
+            format: binary
+    ticketId_asignar_body:
+      required:
+      - agenteId
+      type: object
+      properties:
+        agenteId:
+          type: string
+          description: ID del agente al que se asignará el ticket
+          example: USR-002
+    ticketId_cerrar_body:
+      type: object
+      properties:
+        razon:
+          type: string
+          description: Razón del cierre
+    ticketId_reabrir_body:
+      required:
+      - razon
+      type: object
+      properties:
+        razon:
+          type: string
+          description: Razón de la reapertura
+    ticketId_comentarios_body:
+      type: object
+      properties:
+        comentario:
+          $ref: "#/components/schemas/CrearComentario"
+        archivos:
+          type: array
+          items:
+            type: string
+            format: binary
+    comentarios_comentarioId_body:
+      required:
+      - contenido
+      type: object
+      properties:
+        contenido:
+          type: string
+    ticketId_archivos_body:
+      required:
+      - archivos
+      type: object
+      properties:
+        archivos:
+          maxItems: 5
+          type: array
+          items:
+            type: string
+            format: binary
+    inline_response_202:
+      type: object
+      properties:
+        mensaje:
+          type: string
+          example: Notificación encolada exitosamente
+        notificacionId:
+          type: string
+          example: NOT-12345
+      example:
+        mensaje: Notificación encolada exitosamente
+        notificacionId: NOT-12345
+    inline_response_200_3:
+      type: object
+      properties:
+        usuarios:
+          type: array
+          items:
+            $ref: "#/components/schemas/Usuario"
+        paginacion:
+          $ref: "#/components/schemas/Paginacion"
+      example:
+        paginacion:
+          pagina: 1
+          total: 150
+          totalPaginas: 8
+          limite: 20
+        usuarios:
+        - fechaCreacion: 2000-01-23T04:56:07.000+00:00
+          id: USR-123
+          nombre: Juan Pérez
+          email: juan.perez@ejemplo.com
+          rol: agente
+          activo: true
+        - fechaCreacion: 2000-01-23T04:56:07.000+00:00
+          id: USR-123
+          nombre: Juan Pérez
+          email: juan.perez@ejemplo.com
+          rol: agente
+          activo: true
+    inline_response_200_4:
+      type: object
+      properties:
+        categoriaId:
+          type: string
+        categoria:
+          type: string
+        totalTickets:
+          type: integer
+        abiertos:
+          type: integer
+        enProgreso:
+          type: integer
+        resueltos:
+          type: integer
+        cerrados:
+          type: integer
+        tiempoPromedioResolucion:
+          type: number
+          description: En horas
+      example:
+        enProgreso: 1
+        abiertos: 6
+        categoria: categoria
+        totalTickets: 0
+        resueltos: 5
+        tiempoPromedioResolucion: 2.3021358869347654518833223846741020679473876953125
+        categoriaId: categoriaId
+        cerrados: 5
+    TicketCompleto_categoria:
+      type: object
+      properties:
+        id:
+          type: string
+        nombre:
+          type: string
+        color:
+          type: string
+    TicketCompleto_solicitante:
+      type: object
+      properties:
+        id:
+          type: string
+        nombre:
+          type: string
+        email:
+          type: string
+    TicketCompleto_asignado:
+      type: object
+      properties:
+        id:
+          type: string
+        nombre:
+          type: string
+        email:
+          type: string
+      nullable: true
+    ComentarioCompleto_autor:
+      type: object
+      properties:
+        id:
+          type: string
+        nombre:
+          type: string
+        rol:
+          type: string
+    HistorialTicket_usuario:
+      type: object
+      properties:
+        nombre:
+          type: string
+        rol:
+          type: string
+      example:
+        nombre: nombre
+        rol: rol
+    Estadisticas_ticketsPorEstado:
+      type: object
+      properties:
+        abierto:
+          type: integer
+          example: 45
+        en_progreso:
+          type: integer
+          example: 120
+        resuelto:
+          type: integer
+          example: 890
+        cerrado:
+          type: integer
+          example: 195
+      example:
+        cerrado: 195
+        en_progreso: 120
+        abierto: 45
+        resuelto: 890
+    Estadisticas_ticketsPorPrioridad:
+      type: object
+      properties:
+        baja:
+          type: integer
+        media:
+          type: integer
+        alta:
+          type: integer
+        urgente:
+          type: integer
+      example:
+        alta: 1
+        baja: 0
+        urgente: 5
+        media: 6
+  responses:
+    BadRequestError:
+      description: Petición inválida
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            codigo: VALIDATION_ERROR
+            mensaje: Los datos enviados no son válidos
+            detalles:
+            - El campo 'titulo' es requerido
+            - "El campo 'prioridad' debe ser uno de: baja, media, alta, urgente"
+            timestamp: 2025-10-24T10:30:00Z
+            path: /v1/tickets
+    UnauthorizedError:
+      description: No autenticado - Token inválido o ausente
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            codigo: UNAUTHORIZED
+            mensaje: Token de autenticación inválido o expirado
+            timestamp: 2025-10-24T10:30:00Z
+    ForbiddenError:
+      description: No autorizado - Sin permisos suficientes
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            codigo: FORBIDDEN
+            mensaje: No tienes permisos para realizar esta acción
+            timestamp: 2025-10-24T10:30:00Z
+    NotFoundError:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            codigo: NOT_FOUND
+            mensaje: El recurso solicitado no existe
+            timestamp: 2025-10-24T10:30:00Z
+  parameters:
+    TicketIdParam:
+      name: ticketId
+      in: path
+      description: ID único del ticket
+      required: true
+      style: simple
+      explode: false
+      schema:
+        type: string
+      example: TKT-001234
+  securitySchemes:
+    bearerAuth:
+      type: http
+      description: |
+        Token JWT obtenido del endpoint /auth/login.
+
+        Formato del header: `Authorization: Bearer {token}`
+
+        El token expira en 1 hora. Usa /auth/refresh para renovarlo.
+      scheme: bearer
+      bearerFormat: JWT
